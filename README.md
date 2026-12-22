@@ -1,4 +1,4 @@
-# DeepSeek-V4.1-Flash · 8× RTX PRO 6000 (SM120) SGLang Standard Production Config
+# DeepSeek-V4.1-Flash · 8× RTX PRO 6000 (SM120) SGLang Production Config (Kamico)
 
 **Author:** Kamico  
 **Target Model:** `DeepSeek-V4.1-Flash-1214` (100% lossless native MXFP4/FP8 precision, zero quantization)  
@@ -9,7 +9,7 @@
 
 ## Key Verified Results
 
-| Workload (8× RTX PRO 6000, Lossless Native) | TP8 Baseline | 2×(TP4+EP4) | **DP8+EP8 Standard (`start.sh`)** | Gain vs TP8 |
+| Workload (8× RTX PRO 6000, Lossless Native) | TP8 Baseline | 2×(TP4+EP4) | **DP8+EP8 (Kamico) (`start.sh`)** | Gain vs TP8 |
 | :--- | :---: | :---: | :---: | :---: |
 | **Cold 1K→1K Peak (`C=512`)** | — (queue limited) | 310.1 *(KV collapse)* | **6,038.6 tok/s** (`15.8 tok/s/u`) | **2.21×** vs TP8 peak |
 | **Cold 1K→1K Interactive (`C=64`)** | 2,367.7 tok/s (2.89s) | 3,154.6 tok/s (1.69s) | **3,009.0 tok/s** (`62.8 tok/s/u`, `2.57s`) | **+27%** |

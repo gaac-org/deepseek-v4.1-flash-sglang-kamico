@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DeepSeek-V4.1-Flash-1214 — 8x RTX PRO 6000 (SM120) Standard Production Serving Entrypoint
+# DeepSeek-V4.1-Flash-1214 — 8x RTX PRO 6000 (SM120) Production Serving Entrypoint
 # Author: Kamico
 # Architecture: Single-node 8-GPU DP8+EP8 SGLang backend (:8001) + ZMQ KV-Events cache-aware sgl-router (:8000)
 # Characteristics: 0 engine code modifications, 100% lossless native MXFP4/FP8 precision
