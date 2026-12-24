@@ -1,0 +1,102 @@
+{
+  "protocol": "oasp/1.0-draft",
+  "milestone": "phase-1-core-interop",
+  "profiles_tested": ["oasp.core.v1", "oasp.sched.v1", "oasp.group.v1"],
+  "cases": [
+    {
+      "id": "hello-negotiation",
+      "profile": "oasp.core.v1",
+      "description": "oasp/hello advertises protocol, engine_epoch_id, principal_id, and bounded replay/idempotency limits.",
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "oasp/hello",
+        "params": {
+          "protocol": "oasp/1.0-draft",
+          "client": { "name": "conformance-runner", "version": "1.0.0" },
+          "profiles": ["oasp.core.v1", "oasp.sched.v1", "oasp.group.v1"],
+          "telemetry": { "engine_state_interval_ms": 0 }
+        }
+      },
+      "expect_fields": [
+        "protocol",
+        "engine_epoch_id",
+        "principal_id",
+        "accepted_profiles",
+        "limits.replay_capacity_events",
+        "limits.replay_ttl_ms",
+        "limits.idempotency_ttl_ms"
+      ]
+    },
+    {
+      "id": "ctx-fork-idempotency",
+      "profile": "oasp.core.v1",
+      "description": "Retrying ctx.fork with the same (principal_id, idempotency_key) returns the exact original ctx_id with deduplicated=true without re-warming.",
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "ctx.fork",
+        "params": {
+          "idempotency_key": "k-ctx-1",
+          "model": "deepseek-v41",
+          "items": [{ "role": "user", "content": "Shared repository context root" }],
+          "warm": "eager"
+        }
+      },
+      "expect_retry": { "deduplicated": true, "same_field": "ctx_id" }
+    },
+    {
+      "id": "principal-isolation-and-clamping",
+      "profile": "oasp.core.v1",
+      "description": "Cross-principal ctx.inspect fails with -32003; low-privilege principal interactive task.submit clamps to max_priority and reports effective_schedule.clamped=true.",
+      "expect_error_code": -32003,
+      "expect_clamped_schedule": { "clamped": true }
+    },
+    {
+      "id": "task-submit-idempotency-and-bounded-replay",
+      "profile": "oasp.core.v1",
+      "description": "Retrying task.submit with the same idempotency_key returns the original task_id; task.attach with an after_seq behind earliest_retained_seq returns -32013 with earliest_seq/latest_seq.",
+      "expect_retry": { "deduplicated": true, "same_field": "task_id" },
+      "expect_expired_cursor_error": -32013,
+      "expect_error_data_fields": ["earliest_seq", "latest_seq"]
+    },
+    {
+      "id": "task-attach-atomic-handoff",
+      "profile": "oasp.core.v1",
+      "description": "Cross-transport task.attach replays (after_seq, latest_seq] and transitions to live delivery for seq > latest_seq with zero gaps and zero duplicates.",
+      "expect_invariant": "strictly_monotonic_contiguous_seq"
+    },
+    {
+      "id": "group-membership-boundary-and-seal",
+      "profile": "oasp.group.v1",
+      "description": "Open policy='all' group does not satisfy before group.seal; late task.submit after seal returns -32014 group_closed.",
+      "expect_late_submit_error": -32014
+    },
+    {
+      "id": "group-impossible-quorum",
+      "profile": "oasp.group.v1",
+      "description": "Fixed quorum(2) group of 2 members transitions immediately to failed (quorum_unreachable) upon first member failure and cancels remaining active sibling.",
+      "expect_group_state": "failed",
+      "expect_event_reason": "quorum_unreachable"
+    },
+    {
+      "id": "group-race-sibling-cancel",
+      "profile": "oasp.group.v1",
+      "description": "policy='race' group satisfies on first completed member, cancels remaining active siblings in-engine, and rejects late submissions with -32014.",
+      "expect_group_state": "satisfied",
+      "expect_late_submit_error": -32014
+    },
+    {
+      "id": "deadline-fast-fail-admission",
+      "profile": "oasp.sched.v1",
+      "description": "task.submit with unachievable ttft_deadline_ms under deadline_policy='drop_if_missed' fast-fails with -32020 before consuming an execution slot.",
+      "expect_error_code": -32020
+    },
+    {
+      "id": "ctx-drop-cascade",
+      "profile": "oasp.core.v1",
+      "description": "ctx.drop(cascade=true) deletes root and all descendant context handles atomically and returns dropped_ids.",
+      "expect_fields": ["deleted", "dropped_ids", "freed_tokens_est"]
+    }
+  ]
+}

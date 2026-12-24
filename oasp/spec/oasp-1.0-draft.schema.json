@@ -1,0 +1,382 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oasp.ominix.ai/schemas/oasp-1.0-draft.schema.json",
+  "title": "Open Agentic Session Protocol (OASP) 1.0-draft Wire Schema",
+  "description": "Normative JSON-RPC 2.0 message, method parameter, result, notification, and error schemas for OASP/1.0-draft.",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/JsonRpcRequest" },
+    { "$ref": "#/$defs/JsonRpcResponse" },
+    { "$ref": "#/$defs/JsonRpcErrorResponse" },
+    { "$ref": "#/$defs/JsonRpcNotification" }
+  ],
+  "$defs": {
+    "RpcId": {
+      "oneOf": [
+        { "type": "integer" },
+        { "type": "string", "minLength": 1 }
+      ]
+    },
+    "JsonRpcRequest": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "$ref": "#/$defs/RpcId" },
+        "method": {
+          "type": "string",
+          "enum": [
+            "oasp/hello",
+            "ctx.fork",
+            "ctx.create",
+            "ctx.inspect",
+            "ctx.pin",
+            "ctx.unpin",
+            "ctx.hint",
+            "ctx.drop",
+            "ctx.compose",
+            "task.submit",
+            "task.reprioritize",
+            "task.cancel",
+            "task.attach",
+            "task.pause",
+            "task.resume",
+            "group.create",
+            "group.seal",
+            "group.status",
+            "group.cancel",
+            "engine/state.get"
+          ]
+        },
+        "params": { "type": "object" }
+      }
+    },
+    "JsonRpcResponse": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "result"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "$ref": "#/$defs/RpcId" },
+        "result": { "type": "object" }
+      }
+    },
+    "JsonRpcErrorResponse": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "error"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "oneOf": [{ "$ref": "#/$defs/RpcId" }, { "type": "null" }] },
+        "error": { "$ref": "#/$defs/OaspError" }
+      }
+    },
+    "JsonRpcNotification": {
+      "type": "object",
+      "required": ["jsonrpc", "method", "params"],
+      "not": { "required": ["id"] },
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "method": {
+          "type": "string",
+          "enum": ["task/event", "group/event", "engine/state", "kv/residency", "ctx.hint"]
+        },
+        "params": { "type": "object" }
+      }
+    },
+    "OaspError": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "type": "integer",
+          "description": "JSON-RPC 2.0 or OASP error code (-32003, -32010..-32014, -32020..-32022, -32030..-32031, -32040)."
+        },
+        "message": { "type": "string" },
+        "data": { "type": ["object", "null"] }
+      }
+    },
+    "WorkloadClass": {
+      "type": "string",
+      "enum": ["interactive", "control", "agent", "batch", "background"]
+    },
+    "Modality": {
+      "type": "string",
+      "enum": ["llm", "vlm", "asr", "tts", "embed"]
+    },
+    "KvTier": {
+      "type": "string",
+      "enum": ["l1", "l1.5", "l2", "l2_striped_ssd", "cold", "evicted"]
+    },
+    "DeadlinePolicy": {
+      "type": "string",
+      "enum": ["best_effort", "drop_if_missed", "abort_if_missed"]
+    },
+    "PreemptionMode": {
+      "type": "string",
+      "enum": ["none", "pause_in_slot", "checkpoint_l15"]
+    },
+    "StarvationPolicy": {
+      "type": "string",
+      "enum": ["wrr_floor", "strict_priority"]
+    },
+    "Acl": {
+      "type": "object",
+      "properties": {
+        "share_with": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Schedule": {
+      "type": "object",
+      "properties": {
+        "class": { "$ref": "#/$defs/WorkloadClass", "default": "agent" },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "ttft_deadline_ms": { "type": ["integer", "null"], "minimum": 1 },
+        "deadline_ms": { "type": ["integer", "null"], "minimum": 1, "description": "Legacy alias used when ttft_deadline_ms is omitted." },
+        "completion_deadline_ms": { "type": ["integer", "null"], "minimum": 1 },
+        "deadline_policy": { "$ref": "#/$defs/DeadlinePolicy", "default": "best_effort" },
+        "preemptible": { "type": "boolean" },
+        "preemption_mode": { "$ref": "#/$defs/PreemptionMode", "default": "pause_in_slot" }
+      },
+      "additionalProperties": false
+    },
+    "EffectiveSchedule": {
+      "type": "object",
+      "required": ["class", "priority", "preemptible", "clamped"],
+      "properties": {
+        "class": { "$ref": "#/$defs/WorkloadClass" },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "preemptible": { "type": "boolean" },
+        "clamped": { "type": "boolean" }
+      }
+    },
+    "CachePolicy": {
+      "type": "object",
+      "properties": {
+        "read": { "type": "boolean", "default": true },
+        "write": { "type": "boolean", "default": true },
+        "pin_ttl_ms": { "type": ["integer", "null"], "minimum": 0 },
+        "on_complete": { "type": "string", "enum": ["keep", "drop"], "default": "keep" }
+      },
+      "additionalProperties": false
+    },
+    "GenerationParams": {
+      "type": "object",
+      "properties": {
+        "max_output_tokens": { "type": "integer", "minimum": 1 },
+        "temperature": { "type": "number", "minimum": 0 },
+        "top_p": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "seed": { "type": "integer" },
+        "stop": { "type": "array", "items": { "type": "string" } },
+        "reasoning_effort": { "type": "string", "enum": ["none", "low", "medium", "high", "max"] },
+        "tools": { "type": "array", "items": { "type": "object" } },
+        "output_constraint": { "type": ["object", "null"] }
+      }
+    },
+    "HelloParams": {
+      "type": "object",
+      "required": ["protocol"],
+      "properties": {
+        "protocol": { "const": "oasp/1.0-draft" },
+        "client": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "string" }
+          }
+        },
+        "profiles": { "type": "array", "items": { "type": "string" } },
+        "binary_transports": { "type": "array", "items": { "type": "string", "enum": ["ws_binary", "shm", "file_ref"] } },
+        "telemetry": {
+          "type": "object",
+          "properties": {
+            "engine_state_interval_ms": { "type": "integer", "minimum": 0 },
+            "kv_residency_push": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "HelloResult": {
+      "type": "object",
+      "required": ["protocol", "engine_epoch_id", "principal_id", "accepted_profiles", "limits", "models"],
+      "properties": {
+        "protocol": { "const": "oasp/1.0-draft" },
+        "engine_epoch_id": { "type": "string", "minLength": 1 },
+        "principal_id": { "type": "string", "minLength": 1 },
+        "server": {
+          "type": "object",
+          "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+        },
+        "accepted_profiles": { "type": "array", "items": { "type": "string" } },
+        "limits": {
+          "type": "object",
+          "required": ["replay_capacity_events", "replay_ttl_ms", "idempotency_ttl_ms", "max_class", "max_priority"],
+          "properties": {
+            "replay_capacity_events": { "type": "integer", "minimum": 1 },
+            "replay_ttl_ms": { "type": "integer", "minimum": 1 },
+            "idempotency_ttl_ms": { "type": "integer", "minimum": 1 },
+            "max_class": { "$ref": "#/$defs/WorkloadClass" },
+            "max_priority": { "type": "integer", "minimum": 0, "maximum": 255 }
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "modality", "context_window", "kv_tiers", "preemption_modes"],
+            "properties": {
+              "id": { "type": "string" },
+              "modality": { "$ref": "#/$defs/Modality" },
+              "context_window": { "type": "integer", "minimum": 1 },
+              "kv_tiers": { "type": "array", "items": { "$ref": "#/$defs/KvTier" } },
+              "preemption_modes": { "type": "array", "items": { "$ref": "#/$defs/PreemptionMode" } },
+              "supports_constraints": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "engine_state": { "$ref": "#/$defs/EngineState" }
+      }
+    },
+    "CtxForkParams": {
+      "type": "object",
+      "properties": {
+        "idempotency_key": { "type": "string", "maxLength": 128 },
+        "parent_ctx_id": { "type": "string" },
+        "items": { "type": "array", "items": { "type": ["object", "string"] } },
+        "model": { "type": "string" },
+        "instructions": { "type": "string" },
+        "tools": { "type": "array", "items": { "type": "object" } },
+        "reasoning_effort": { "type": "string", "enum": ["none", "low", "medium", "high", "max"] },
+        "warm": { "type": "string", "enum": ["eager", "lazy", "none"], "default": "none" },
+        "pin": {
+          "type": "object",
+          "required": ["ttl_ms"],
+          "properties": {
+            "tier": { "$ref": "#/$defs/KvTier" },
+            "ttl_ms": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "semantic_boundaries": { "type": "array", "items": { "type": "object" } },
+        "acl": { "$ref": "#/$defs/Acl" },
+        "metadata": { "type": "object" }
+      }
+    },
+    "CtxHintParams": {
+      "type": "object",
+      "required": ["ctx_id", "state"],
+      "properties": {
+        "ctx_id": { "type": "string" },
+        "state": { "type": "string", "enum": ["active", "tool_wait", "prefetch", "cold"] },
+        "eta_ms": { "type": "integer", "minimum": 0 },
+        "target_tier": { "$ref": "#/$defs/KvTier" }
+      }
+    },
+    "TaskSubmitParams": {
+      "type": "object",
+      "properties": {
+        "idempotency_key": { "type": "string", "maxLength": 128 },
+        "modality": { "$ref": "#/$defs/Modality", "default": "llm" },
+        "model": { "type": "string" },
+        "ctx_id": { "type": "string" },
+        "delta": { "type": "array", "items": { "type": ["object", "string"] } },
+        "group_id": { "type": "string" },
+        "schedule": { "$ref": "#/$defs/Schedule" },
+        "cache": { "$ref": "#/$defs/CachePolicy" },
+        "generation": { "$ref": "#/$defs/GenerationParams" },
+        "acl": { "$ref": "#/$defs/Acl" }
+      }
+    },
+    "TaskAttachParams": {
+      "type": "object",
+      "required": ["task_id"],
+      "properties": {
+        "task_id": { "type": "string" },
+        "after_seq": { "type": "integer", "minimum": 0, "default": 0 }
+      }
+    },
+    "GroupPolicy": {
+      "oneOf": [
+        { "const": "all" },
+        { "const": "race" },
+        {
+          "type": "object",
+          "required": ["quorum"],
+          "properties": { "quorum": { "type": "integer", "minimum": 1 } },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "GroupCreateParams": {
+      "type": "object",
+      "required": ["policy"],
+      "properties": {
+        "idempotency_key": { "type": "string", "maxLength": 128 },
+        "policy": { "$ref": "#/$defs/GroupPolicy" },
+        "expected_members": { "type": ["integer", "null"], "minimum": 1 },
+        "shared_ctx_id": { "type": "string" },
+        "straggler_boost": { "type": "boolean", "default": false },
+        "max_concurrency": { "type": "integer", "minimum": 1 },
+        "deadline_ms": { "type": "integer", "minimum": 1 },
+        "default_schedule": { "$ref": "#/$defs/Schedule" },
+        "cancel_on_fail": { "type": "boolean", "default": true },
+        "acl": { "$ref": "#/$defs/Acl" }
+      }
+    },
+    "EngineState": {
+      "type": "object",
+      "required": ["ts_ms", "replicas"],
+      "properties": {
+        "ts_ms": { "type": "integer" },
+        "engine_epoch_id": { "type": "string" },
+        "replicas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "models", "active_slots", "max_slots", "prefill_queue_tokens", "overload"],
+            "properties": {
+              "id": { "type": "string" },
+              "models": { "type": "array", "items": { "type": "string" } },
+              "active_slots": { "type": "integer", "minimum": 0 },
+              "max_slots": { "type": "integer", "minimum": 1 },
+              "prefill_queue_tokens": { "type": "integer", "minimum": 0 },
+              "starvation_policy": { "$ref": "#/$defs/StarvationPolicy" },
+              "preemption_mode": { "$ref": "#/$defs/PreemptionMode" },
+              "estimated_ttft_ms": {
+                "type": "object",
+                "properties": {
+                  "interactive": { "type": "integer" },
+                  "control": { "type": "integer" },
+                  "agent": { "type": "integer" },
+                  "batch": { "type": "integer" },
+                  "background": { "type": "integer" }
+                }
+              },
+              "kv_occupancy": {
+                "type": "object",
+                "properties": {
+                  "l1_entries": { "type": "integer" },
+                  "l1_tokens": { "type": "integer" },
+                  "l1_pct": { "type": "number" },
+                  "l15_entries": { "type": "integer" },
+                  "l2_entries": { "type": "integer" }
+                }
+              },
+              "counters": {
+                "type": "object",
+                "properties": {
+                  "preemptions_total": { "type": "integer" },
+                  "deadlines_dropped_total": { "type": "integer" },
+                  "cancellations_total": { "type": "integer" },
+                  "starvation_promotions_total": { "type": "integer" }
+                }
+              },
+              "overload": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
