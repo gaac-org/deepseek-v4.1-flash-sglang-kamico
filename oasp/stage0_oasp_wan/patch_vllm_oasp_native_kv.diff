@@ -1,0 +1,83 @@
+--- a/vllm/entrypoints/serve/__init__.py
++++ b/vllm/entrypoints/serve/__init__.py
+@@ -38,6 +38,14 @@
+     )
+ 
+     attach_tokenize_router(app)
++
++    from vllm.oasp_native_kv import (
++        attach_oasp_kv_router,
++        is_oasp_native_kv_enabled,
++    )
++
++    if is_oasp_native_kv_enabled():
++        attach_oasp_kv_router(app)
+ 
+ 
+ def register_vllm_dev_api_routers(app: FastAPI):
+--- a/vllm/v1/engine/core.py
++++ b/vllm/v1/engine/core.py
+@@ -705,6 +705,11 @@
+         """
+         # Check for any requests remaining in the scheduler - unfinished,
+         # or finished and not yet removed from the batch.
++        if getattr(self, "_oasp_kv_pin_manager", None) is not None:
++            from vllm.oasp_native_kv import engine_core_step_reap_hook
++
++            engine_core_step_reap_hook(self)
++
+         if not self.scheduler.has_requests():
+             return {}, False
+         scheduler_output = self.scheduler.schedule(self._should_throttle_prefills())
+@@ -956,6 +961,51 @@
+             reset_running_requests, reset_connector
+         )
+ 
++    def oasp_pin_kv(self, req: dict[str, Any]) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_pin_kv
++
++        return engine_core_oasp_pin_kv(self, req)
++
++    def oasp_unpin_kv(self, req: dict[str, Any]) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_unpin_kv
++
++        return engine_core_oasp_unpin_kv(self, req)
++
++    def oasp_hint_kv(self, req: dict[str, Any]) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_hint_kv
++
++        return engine_core_oasp_hint_kv(self, req)
++
++    def oasp_pin_stats(self, detail: bool = False) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_pin_stats
++
++        return engine_core_oasp_pin_stats(self, detail=detail)
++
++    def oasp_get_pin_groups(self) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_get_pin_groups
++
++        return engine_core_oasp_get_pin_groups(self)
++
++    def oasp_reprioritize(self, req: dict[str, Any]) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_reprioritize
++
++        return engine_core_oasp_reprioritize(self, req)
++
++    def oasp_pause(self, req: dict[str, Any]) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_pause
++
++        return engine_core_oasp_pause(self, req)
++
++    def oasp_resume(self, req: dict[str, Any]) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_resume
++
++        return engine_core_oasp_resume(self, req)
++
++    def oasp_engine_state(self) -> dict[str, Any]:
++        from vllm.oasp_native_kv import engine_core_oasp_engine_state
++
++        return engine_core_oasp_engine_state(self)
++
+     def reset_encoder_cache(self) -> None:
+         """Reset the encoder cache to invalidate all cached encoder outputs.
+ 
