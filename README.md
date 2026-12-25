@@ -42,3 +42,14 @@ export SERVE_PORT=8000
 
 Full technical writeup (architecture tradeoffs, negative ablations such as premature L3 NVMe offload, and SLA operating points):  
 📄 [`docs/DeepSeek_V4.1_Flash_SM120_SGLang优化思路_Kamico.pdf`](docs/DeepSeek_V4.1_Flash_SM120_SGLang优化思路_Kamico.pdf)
+
+---
+
+## OASP (`oasp/1.0-draft`) Stateful Swarm Gateway & Native KV Control Plane
+
+For ultra-long-context multi-agent **Swarm** workloads (`64–256` parallel forked subagents sharing `700K–800K` parent context over low-bandwidth WAN links), see the modular OASP protocol, gateway, WAN compression, and prefix-sticky router suite under [`oasp/`](oasp/README.md):
+
+- **Stateful `ctx.fork_batch` + 64 KiB Zstd Dictionary Delta**: Reduces `128`-way × `795K` 3-turn wire traffic from `1.15 GB` to `4.0 KB` (`576×` real wall-clock speedup at `0.5 Mbps / 300 ms`, `2,142×` at `128 kbps / 400 ms`, `100%` needle recall).
+- **Engine-Native KV Control Plane**: Direct `BlockPool` refcount hard-pin (`/internal/kv/pin`), L1.5 retention leases, and native priority queue preemption (`0` dummy `soft_keepalive` requests).
+- **Swarm Prefix-Sticky Router Patch**: Prevents forked children from scattering across warm KV islands under burst load.
+- **Full Milestone 1 Conformance & Offline Test Suite**: `10/10` normative + `8/8` extended conformance tests passing out of the box.
